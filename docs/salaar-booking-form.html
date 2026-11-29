@@ -1,0 +1,123 @@
+<!--
+  Salaar booking form → Partner Ledger
+  ------------------------------------
+  Paste this whole block into the Salaar website where the booking form
+  should appear (for example the Booking section of index.html).
+
+  Before publishing, change the two lines marked CHANGE ME in the <script>:
+    BUSINESS_ID  – from Partner Ledger → Businesses & shares → Salaar → Details → Website bookings
+    WHATSAPP     – your WhatsApp number with country code, digits only (shown if saving fails)
+
+  Each booking appears in Partner Ledger → Salaar Tours & Travels → Trips as a
+  new enquiry. Styles are scoped to .slr-book so they won't clash with the site.
+-->
+<section class="slr-book" id="book">
+  <h2>Book your trip</h2>
+  <p class="slr-sub">Tell us where and when. We'll confirm the fare on WhatsApp within the hour.</p>
+
+  <form id="slr-form" novalidate>
+    <div class="slr-row">
+      <label>Your name<input name="name" required maxlength="80" autocomplete="name"></label>
+      <label>Phone / WhatsApp<input name="phone" type="tel" required inputmode="tel" autocomplete="tel" placeholder="98765 43210"></label>
+    </div>
+    <div class="slr-row">
+      <label>Pickup<input name="pickup" maxlength="160" value="Pondicherry"></label>
+      <label>Drop / destination<input name="destination" maxlength="160" placeholder="Chennai Airport"></label>
+    </div>
+    <div class="slr-row slr-three">
+      <label>Date<input name="date" type="date" required></label>
+      <label>Pickup time<input name="time" type="time"></label>
+      <label>Return date<input name="return_date" type="date"></label>
+    </div>
+    <div class="slr-row">
+      <label>Trip type
+        <select name="trip_type">
+          <option>Airport transfer</option>
+          <option>Local</option>
+          <option>Outstation</option>
+          <option>Temple / pilgrimage</option>
+          <option>Tour package</option>
+          <option>Wedding / event</option>
+          <option>Corporate</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label>Passengers<input name="passengers" type="number" min="1" max="17" value="1"></label>
+    </div>
+    <label>Anything else? <span class="slr-opt">(optional)</span><textarea name="message" maxlength="500" rows="3" placeholder="Flight number, luggage, places you'd like to visit…"></textarea></label>
+    <!-- Spam trap: people never see or fill this -->
+    <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="slr-trap">
+    <button type="submit">Request booking</button>
+    <p class="slr-msg" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<style>
+  .slr-book { max-width: 640px; margin: 0 auto; padding: 24px 16px; font-family: inherit; }
+  .slr-book h2 { margin: 0 0 4px; }
+  .slr-book .slr-sub { margin: 0 0 16px; opacity: .75; }
+  .slr-book form { display: grid; gap: 12px; }
+  .slr-book .slr-row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  .slr-book .slr-three { grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 560px) { .slr-book .slr-row, .slr-book .slr-three { grid-template-columns: 1fr; } }
+  .slr-book label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+  .slr-book .slr-opt { font-weight: 400; opacity: .6; }
+  .slr-book input, .slr-book select, .slr-book textarea {
+    font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid #cfd3e6; border-radius: 10px; background: #fff; color: #151935; width: 100%; box-sizing: border-box;
+  }
+  .slr-book button { font: inherit; font-weight: 600; padding: 14px; border: 0; border-radius: 999px; background: #151935; color: #fff; cursor: pointer; }
+  .slr-book button[disabled] { opacity: .6; cursor: wait; }
+  .slr-book .slr-msg { margin: 0; font-size: 14px; }
+  .slr-book .slr-msg.ok { color: #0f8f86; } .slr-book .slr-msg.err { color: #c43c3a; }
+  .slr-book .slr-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+</style>
+
+<script>
+(function () {
+  var ENDPOINT = "https://business-nine-mu.vercel.app/api/public/enquiry";
+  var BUSINESS_ID = "PASTE_BUSINESS_ID_HERE"; // CHANGE ME
+  var WHATSAPP = "91XXXXXXXXXX";                // CHANGE ME
+
+  var form = document.getElementById("slr-form");
+  var msg = form.querySelector(".slr-msg");
+  var btn = form.querySelector("button");
+  var today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  form.date.min = today; form.return_date.min = today;
+  form.date.addEventListener("change", function () { form.return_date.min = form.date.value || today; });
+
+  function say(text, ok) { msg.textContent = text; msg.className = "slr-msg " + (ok ? "ok" : "err"); }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!form.name.value.trim() || !form.phone.value.trim() || !form.date.value) {
+      say("Please fill in your name, phone and date.", false); return;
+    }
+    var data = {
+      business_id: BUSINESS_ID,
+      name: form.name.value, phone: form.phone.value,
+      pickup: form.pickup.value, destination: form.destination.value,
+      date: form.date.value, time: form.time.value, return_date: form.return_date.value,
+      passengers: Number(form.passengers.value) || 0,
+      trip_type: form.trip_type.value, message: form.message.value,
+      website: form.website.value
+    };
+    btn.disabled = true; say("Sending…", true);
+    fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.j.error || "Couldn't send");
+        form.reset(); form.pickup.value = "Pondicherry";
+        say("Thank you! Your request" + (res.j.reference ? " (ref " + res.j.reference + ")" : "") + " is received. We'll WhatsApp you the fare shortly.", true);
+      })
+      .catch(function (err) {
+        var text = "Hi, I'd like to book: " + data.date + " " + data.pickup + " to " + data.destination + ", " + data.passengers + " passengers. Name: " + data.name;
+        say((err && err.message ? err.message + " " : "") + "You can also WhatsApp us: ", false);
+        var a = document.createElement("a");
+        a.href = "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(text);
+        a.textContent = "open WhatsApp"; a.target = "_blank"; a.rel = "noopener";
+        msg.appendChild(a);
+      })
+      .finally(function () { btn.disabled = false; });
+  });
+})();
+</script>

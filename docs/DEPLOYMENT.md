@@ -97,6 +97,7 @@ git push -u origin main
    | `GOOGLE_PRIVATE_KEY` | the private key (see note) |
    | `AUTH_SECRET` | a **new** random 48-character string, not your local one |
    | `NEXT_PUBLIC_APP_NAME` | optional, e.g. `Partner Ledger` |
+   | `PUBLIC_BOOKING_ORIGINS` | optional; websites allowed to send bookings, comma-separated. Default `https://salar-murex.vercel.app` |
 
    For `GOOGLE_PRIVATE_KEY` on Vercel, paste the key with the `\n` sequences
    exactly as in the JSON, **without** surrounding quotes.

@@ -120,6 +120,26 @@ as text `YYYY-MM-DD`; money as plain numbers.
 | is_deleted | Soft delete; removed rows stay for the audit trail |
 | created_by/at, updated_by/at | Who and when |
 
+### Trips (travels)
+| Column | Meaning |
+|---|---|
+| business_id, unit_id | `unit_id` is the vehicle |
+| customer_name, customer_phone | Phone powers the Call and WhatsApp buttons |
+| trip_type | Local, Airport transfer, Outstation, Temple / pilgrimage, Tour package, Wedding / event, Corporate, Other |
+| pickup, destination | Free text, with suggestions from earlier trips |
+| start_date, start_time, end_date | `end_date` is inclusive (same as start for a one-day trip) |
+| passengers, driver | |
+| km_start, km_end | Odometer readings; km run = end − start |
+| rate_type, rate | `PACKAGE`, `PER_KM` or `PER_DAY`; the form suggests a fare from them |
+| amount | Total billed, including bata/tolls/parking charged to the customer. For a cancelled trip: the cancellation charge kept |
+| received, payment_mode | Collected so far; balance = amount − received |
+| status | `ENQUIRY` → `CONFIRMED` → `ONGOING` → `COMPLETED`, or `CANCELLED` |
+| source | Phone call, WhatsApp, Website, Google, Walk-in, Referral, Repeat customer, Other |
+| remarks, is_deleted, created_*/updated_* | As for bookings |
+
+**Vehicles** reuse the Units tab: `name` = vehicle, `floor_label` = registration
+number, `floor` = seats, `base_rate` = usual rate per km.
+
 ### Income (daily takings for any business; "other income" for resorts)
 `business_id, date, category, amount, description, is_deleted, created_*/updated_*`
 
@@ -129,7 +149,9 @@ institute — Course fees, Registration, Workshop, Other; resort — Extra servi
 ### Expenses
 `business_id, date, category, amount, description, paid_to, is_deleted, created_*/updated_*`
 
-`category` is one of `RENT`, `SALARY`, `MAINTENANCE`, `OTHERS`.
+`category` is one of `RENT`, `SALARY`, `MAINTENANCE`, `OTHERS`, plus `FUEL`
+and `TOLL` for travels. Travels show them as Fuel, Driver salary & bata,
+Service & repairs, Toll/parking/permits, Vehicle EMI / rent, Others.
 
 ### Periods (month lock)
 `business_id, month (YYYY-MM), status (OPEN/LOCKED), locked_by, locked_at, note`
@@ -170,12 +192,37 @@ removing an account or changing its role takes effect immediately.
    the rest; each investor gets pool × their share_pct.
 6. If net profit ≤ 0: nothing is paid out; the report shows the loss. (Carrying
    losses forward is a policy choice — see "Next steps" in the README.)
-7. Occupancy = room-nights booked inside the month ÷ (active rooms × days). Stays
+7. Trips: the full amount is revenue in the month of the **start date**.
+   Enquiries count nothing; a cancelled trip counts only the cancellation
+   charge entered as its amount. "To collect" = amount − received on this
+   month's trips. Vehicle use = days each vehicle was on a confirmed, running
+   or completed trip ÷ (vehicles × days in month).
+8. Occupancy = room-nights booked inside the month ÷ (active rooms × days). Stays
    that cross month-end count their nights in each month.
 
 October 2026 check against `AURA VASANTH OCT 26.xlsx`: Ground ₹45,856 + First
 ₹20,725 + Second ₹33,356 = ₹99,937, 34 of 93 room-nights. The setup script
 refuses to finish if the migrated total doesn't match.
+
+## Website bookings
+
+`POST /api/public/enquiry` lets the Salaar website's booking form create a
+trip with status `ENQUIRY` and source `Website`. It needs no login, so it:
+accepts only name, phone, route, date/time, passengers, trip type and a
+message; only from origins in `PUBLIC_BOOKING_ORIGINS` (default
+`https://salar-murex.vercel.app`); only for active Travels businesses; rejects
+past dates; limits each IP to 5 requests per 10 minutes; and silently drops
+submissions that fill the hidden spam-trap field. Each one is in the change
+log as "Website booking form". The ready-made form is in
+`docs/salaar-booking-form.html`.
+
+## Automatic sheet updates
+
+Before its first read or write, the Sheets driver compares the spreadsheet
+with `schema.ts`: it adds any missing tab (with headers) and appends any
+missing column to the right of an existing header. Existing data is never
+moved or changed, so a new version of the app can add tabs such as Trips
+without anyone running a setup script.
 
 ## Security notes
 
