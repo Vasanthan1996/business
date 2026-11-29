@@ -34,6 +34,7 @@ export function dateTime(iso: string): string {
 
 export const BUSINESS_TYPE_LABEL = {
   RESORT: "Guest stay",
+  TRAVEL: "Travels",
   PHARMACY: "Pharmacy",
   INSTITUTE: "Institute",
   OTHER: "Business",
@@ -45,8 +46,21 @@ export const CATEGORY_LABEL: Record<string, string> = {
   RENT: "Rent",
   SALARY: "Staff salary",
   MAINTENANCE: "Maintenance materials",
+  FUEL: "Fuel",
+  TOLL: "Toll, parking & permits",
   OTHERS: "Others",
 };
+
+/** Expense label in the words of that business (travels call RENT "Vehicle EMI / rent"). */
+export function categoryLabel(cat: string, type?: string): string {
+  if (type === "TRAVEL") {
+    const t: Record<string, string> = {
+      SALARY: "Driver salary & bata", MAINTENANCE: "Service & repairs", RENT: "Vehicle EMI / rent", OTHERS: "Others",
+    };
+    if (t[cat]) return t[cat];
+  }
+  return CATEGORY_LABEL[cat] ?? cat;
+}
 
 export const CHANNEL_COLOR: Record<string, string> = {
   Direct: "var(--profit)",
@@ -57,4 +71,35 @@ export const CHANNEL_COLOR: Record<string, string> = {
   "Referral / contact": "var(--manager)",
   "Owner / family": "#9b7be8",
   Other: "var(--muted)",
+  // Trip sources
+  "Phone call": "var(--profit)",
+  WhatsApp: "#25a35a",
+  Website: "var(--investor)",
+  Google: "var(--revenue)",
+  "Walk-in": "var(--manager)",
+  Referral: "var(--manager)",
+  "Repeat customer": "#9b7be8",
 };
+
+export const TRIP_STATUS_COLOR: Record<string, string> = {
+  ENQUIRY: "var(--manager)",
+  CONFIRMED: "var(--investor)",
+  ONGOING: "var(--revenue)",
+  COMPLETED: "var(--profit)",
+  CANCELLED: "var(--muted)",
+};
+
+/** 9:05 am style from HH:MM. */
+export function clock(hhmm: string): string {
+  if (!/^\d{2}:\d{2}$/.test(hhmm)) return "";
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** Digits for tel:/wa.me links; 10-digit Indian numbers get +91. */
+export function phoneDigits(p: string): string {
+  const d = (p || "").replace(/\D/g, "");
+  if (d.length === 10) return `91${d}`;
+  if (d.length === 11 && d.startsWith("0")) return `91${d.slice(1)}`;
+  return d;
+}

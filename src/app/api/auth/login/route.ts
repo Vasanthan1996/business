@@ -16,7 +16,11 @@ export const POST = route(async (req) => {
   if (a && a.until > Date.now()) {
     throw new HttpError(429, "Too many attempts. Wait a minute and try again.");
   }
-  const user = (await all("Users")).find((u) => u.email.toLowerCase() === email);
+  const users = await all("Users");
+  if (users.length === 0) {
+    throw new HttpError(503, "No accounts were found in the Users tab. Check that GOOGLE_SHEET_ID points to the converted Google Sheet, then redeploy.");
+  }
+  const user = users.find((u) => u.email.trim().toLowerCase() === email);
   const valid = user && user.status === "ACTIVE" && (await bcrypt.compare(password, user.password_hash));
   if (!valid) {
     const n = (a?.n ?? 0) + 1;

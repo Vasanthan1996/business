@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { BedDouble, Eye, FileBarChart2, Lock, Plus, ReceiptIndianRupee, Wallet } from "lucide-react";
+import { BedDouble, BusFront, Eye, FileBarChart2, Lock, Plus, ReceiptIndianRupee, Wallet } from "lucide-react";
 import { useApi } from "@/lib/client";
 import { BUSINESS_TYPE_LABEL, inr, shortDate, CHANNEL_COLOR } from "@/lib/format";
 import { todayIST } from "@/lib/dates";
@@ -14,12 +14,13 @@ import { BookingForm, blankBooking, draftFrom, type BookingDraft } from "../reso
 import { LedgerTab } from "../entries/LedgerTab";
 import { ReportView } from "../report/ReportView";
 import { TYPE_ICON } from "../shell/AppShell";
+import { TravelBoard } from "../travel/TravelBoard";
 
 interface Detail {
   business: Business; canEdit: boolean; units: Unit[]; shareholders: Shareholder[];
   managers: { id: string; name: string }[]; lockedMonths: string[];
 }
-type Tab = "rooms" | "income" | "expenses" | "report";
+type Tab = "rooms" | "trips" | "income" | "expenses" | "report";
 
 export function BusinessView({ businessId, user, initialMonth }: { businessId: string; user: SessionUser; initialMonth: string }) {
   const { data, error, loading } = useApi<Detail>(`/api/businesses/${businessId}`);
@@ -33,17 +34,21 @@ export function BusinessView({ businessId, user, initialMonth }: { businessId: s
 
   const b = data.business;
   const isResort = b.type === "RESORT";
+  const isTravel = b.type === "TRAVEL";
   const locked = data.lockedMonths.includes(month);
   const canEdit = data.canEdit && (!locked || user.role === "ADMIN");
   const Icon = TYPE_ICON[b.type];
-  const active: Tab = tab ?? (data.canEdit ? (isResort ? "rooms" : "income") : "report");
+  const hasUnits = isResort || isTravel;
+  const active: Tab = tab ?? (isTravel ? "trips" : data.canEdit ? (isResort ? "rooms" : "income") : "report");
 
   const tabs: { value: Tab; label: string; icon: React.ReactNode }[] = [
     ...(isResort
       ? [{ value: "rooms" as Tab, label: "Room board", icon: <BedDouble className="size-4" /> }]
-      : [{ value: "income" as Tab, label: "Daily income", icon: <Wallet className="size-4" /> }]),
+      : isTravel
+        ? [{ value: "trips" as Tab, label: "Trips", icon: <BusFront className="size-4" /> }]
+        : [{ value: "income" as Tab, label: "Daily income", icon: <Wallet className="size-4" /> }]),
     { value: "expenses", label: "Expenses", icon: <ReceiptIndianRupee className="size-4" /> },
-    ...(isResort ? [{ value: "income" as Tab, label: "Other income", icon: <Wallet className="size-4" /> }] : []),
+    ...(hasUnits ? [{ value: "income" as Tab, label: "Other income", icon: <Wallet className="size-4" /> }] : []),
     { value: "report", label: "Report", icon: <FileBarChart2 className="size-4" /> },
   ];
 
@@ -77,6 +82,17 @@ export function BusinessView({ businessId, user, initialMonth }: { businessId: s
 
       {active === "rooms" && isResort && (
         <RoomsTab businessId={businessId} units={data.units} month={month} canEdit={canEdit} onChanged={bump} />
+      )}
+      {active === "trips" && isTravel && (
+        <TravelBoard
+          businessId={businessId}
+          businessName={b.name}
+          homeTown={b.location}
+          vehicles={data.units.filter((u) => u.status !== "INACTIVE")}
+          month={month}
+          canEdit={canEdit}
+          onChanged={bump}
+        />
       )}
       {active === "income" && (
         <LedgerTab kind="income" businessId={businessId} businessType={b.type} month={month} canEdit={canEdit} onChanged={bump} />

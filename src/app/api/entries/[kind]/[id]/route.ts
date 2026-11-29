@@ -19,6 +19,10 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
   // Both the old and the new date must be in an open month.
   await assertMonthOpen(user, before.business_id, cfg.dateOf(before as unknown as Record<string, unknown>));
   await assertMonthOpen(user, before.business_id, cfg.dateOf(data));
+  if (kind === "trips") {
+    const unit = await findById("Units", String(data.unit_id));
+    if (!unit || unit.business_id !== before.business_id) throw new HttpError(400, "That vehicle doesn't belong to this business.");
+  }
   if (kind === "bookings") {
     const unit = await findById("Units", String(data.unit_id));
     if (!unit || unit.business_id !== before.business_id) throw new HttpError(400, "That room doesn't belong to this business.");

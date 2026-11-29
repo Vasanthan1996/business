@@ -16,6 +16,7 @@ import type { Business, SessionUser } from "@/lib/types";
 interface Row {
   business: Business; revenue: number; expenses: number; net: number; prev_net: number;
   manager_share: number; investor_pool: number; my_payout: number; occupancy: number | null;
+  utilization: number | null; trips: number; to_collect: number; open_enquiries: number;
   warnings: string[]; spark: number[]; unit_count: number;
 }
 interface Portfolio {
@@ -103,7 +104,7 @@ export function Dashboard({ user, initialMonth }: { user: SessionUser; initialMo
 
 function BusinessRow({ row, index, showMine }: { row: Row; index: number; showMine: boolean }) {
   const Icon = TYPE_ICON[row.business.type];
-  const tint = row.business.type === "RESORT" ? "var(--revenue)" : row.business.type === "PHARMACY" ? "var(--profit)" : "var(--investor)";
+  const tint = row.business.type === "RESORT" ? "var(--revenue)" : row.business.type === "TRAVEL" ? "var(--manager)" : row.business.type === "PHARMACY" ? "var(--profit)" : "var(--investor)";
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + index * 0.06 }}>
       <Link
@@ -119,7 +120,22 @@ function BusinessRow({ row, index, showMine }: { row: Row; index: number; showMi
             {BUSINESS_TYPE_LABEL[row.business.type]}
             {row.business.location ? `, ${row.business.location}` : ""}
             {row.occupancy !== null ? ` — ${pct(row.occupancy)} occupied` : ""}
+            {row.utilization !== null ? ` — ${row.trips} ${row.trips === 1 ? "trip" : "trips"}, ${pct(row.utilization)} vehicle use` : ""}
           </p>
+          {(row.open_enquiries > 0 || row.to_collect > 0) && (
+            <p className="mt-1 flex flex-wrap gap-1.5">
+              {row.open_enquiries > 0 && (
+                <span className="rounded-full bg-manager/15 px-2 py-0.5 text-[11px] font-semibold text-manager">
+                  {row.open_enquiries} new {row.open_enquiries === 1 ? "enquiry" : "enquiries"}
+                </span>
+              )}
+              {row.to_collect > 0 && (
+                <span className="rounded-full bg-expense/12 px-2 py-0.5 text-[11px] font-semibold text-expense">
+                  {inrShort(row.to_collect)} to collect
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <Stat label="Revenue" value={row.revenue} className="hidden sm:block" />
         <Stat label="Expenses" value={row.expenses} className="hidden sm:block" />

@@ -1,15 +1,15 @@
 import "server-only";
 import type { z } from "zod";
 import { all, findById, insert, newId, nowIso, replace } from "./db";
-import { bookingInput, expenseInput, incomeInput } from "./validation";
+import { bookingInput, expenseInput, incomeInput, tripInput } from "./validation";
 import { HttpError } from "./http";
-import { diffDays } from "./dates";
-import type { Booking, EntryKind, Expense, Income } from "./types";
+import { addDays, daysInMonth, diffDays, todayIST } from "./dates";
+import type { Booking, EntryKind, Expense, Income, Trip } from "./types";
 
-type Entry = Booking | Income | Expense;
+type Entry = Booking | Trip | Income | Expense;
 
 interface KindConfig {
-  tab: "Bookings" | "Income" | "Expenses";
+  tab: "Bookings" | "Trips" | "Income" | "Expenses";
   prefix: string;
   entity: string;
   schema: z.ZodTypeAny;
@@ -18,7 +18,7 @@ interface KindConfig {
 }
 
 const EXPENSE_LABEL: Record<string, string> = {
-  RENT: "rent", SALARY: "staff salary", MAINTENANCE: "maintenance materials", OTHERS: "other expense",
+  RENT: "rent / EMI", SALARY: "staff salary", MAINTENANCE: "maintenance", FUEL: "fuel", TOLL: "toll & permits", OTHERS: "other expense",
 };
 const inr = (n: unknown) => `₹${Number(n).toLocaleString("en-IN")}`;
 
@@ -30,6 +30,15 @@ export const KINDS: Record<EntryKind, KindConfig> = {
     schema: bookingInput,
     dateOf: (e) => String(e.check_in),
     label: (e) => `${e.guest_name} ${e.check_in}→${e.check_out} ${inr(e.amount)}`,
+  },
+  trips: {
+    tab: "Trips",
+    prefix: "TR",
+    entity: "Trip",
+    schema: tripInput,
+    dateOf: (e) => String(e.start_date),
+    label: (e) =>
+      `${e.customer_name} ${e.start_date}${e.pickup || e.destination ? ` ${e.pickup || "?"}→${e.destination || "?"}` : ""} ${inr(e.amount)}`,
   },
   income: {
     tab: "Income",
@@ -67,6 +76,11 @@ export async function listEntries(kind: EntryKind, businessId: string, month?: s
         // Any stay touching the month, so the room board shows overlaps.
         return b.check_in.slice(0, 7) <= month && b.check_out.slice(0, 7) >= month;
       }
+      if (kind === "trips") {
+        const t = r as Trip;
+        // Any trip touching the month, so multi-day tours show on every day.
+        return t.start_date <= `${month}-${String(daysInMonth(month)).padStart(2, "0")}` && (t.end_date || t.start_date) >= `${month}-01`;
+      }
       return cfg.dateOf(r as unknown as Record<string, unknown>).slice(0, 7) === month;
     })
     .sort((a, b) =>
@@ -74,6 +88,15 @@ export async function listEntries(kind: EntryKind, businessId: string, month?: s
         cfg.dateOf(b as unknown as Record<string, unknown>),
       ),
     );
+}
+
+/** Open work for a travels business: enquiries, confirmed and running trips from yesterday on, soonest first. */
+export async function listUpcomingTrips(businessId: string) {
+  const from = addDays(todayIST(), -1);
+  return ((await all("Trips")) as Trip[])
+    .filter((t) => t.business_id === businessId && !t.is_deleted)
+    .filter((t) => t.status === "ONGOING" || ((t.status === "ENQUIRY" || t.status === "CONFIRMED") && (t.end_date || t.start_date) >= from))
+    .sort((a, b) => `${a.start_date} ${a.start_time || "99"}`.localeCompare(`${b.start_date} ${b.start_time || "99"}`));
 }
 
 /** Reject a booking that overlaps another stay in the same room. */
@@ -105,6 +128,7 @@ export async function createEntry(kind: EntryKind, data: Record<string, unknown>
     row.nights = diffDays(String(data.check_in), String(data.check_out));
     if (!row.channel) row.channel = "Direct";
   }
+  if (kind === "trips" && !row.source) row.source = "Phone call";
   await insert(cfg.tab, row);
   return row;
 }

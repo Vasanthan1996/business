@@ -84,6 +84,7 @@ export class SheetsDriver implements Driver {
   }
 
   async readMany<T extends TabName>(tabs: T[]): Promise<Record<T, RawRow[]>> {
+    await this.ensureReady();
     const now = Date.now();
     const out = {} as Record<T, RawRow[]>;
     const missing: T[] = [];
@@ -112,6 +113,7 @@ export class SheetsDriver implements Driver {
 
   async append(tab: TabName, rows: WriteRow[]): Promise<void> {
     if (rows.length === 0) return;
+    await this.ensureReady();
     const header = await this.headerFor(tab);
     await this.sheets.spreadsheets.values.append({
       spreadsheetId: this.spreadsheetId,
@@ -136,6 +138,7 @@ export class SheetsDriver implements Driver {
   }
 
   async update(tab: TabName, id: string, row: WriteRow): Promise<void> {
+    await this.ensureReady();
     const header = await this.headerFor(tab);
     const n = await this.rowNumber(tab, id);
     await this.sheets.spreadsheets.values.update({
@@ -148,6 +151,7 @@ export class SheetsDriver implements Driver {
   }
 
   async remove(tab: TabName, id: string): Promise<void> {
+    await this.ensureReady();
     const n = await this.rowNumber(tab, id);
     const meta = await this.sheets.spreadsheets.get({
       spreadsheetId: this.spreadsheetId,
@@ -171,42 +175,98 @@ export class SheetsDriver implements Driver {
     this.cache.delete(tab);
   }
 
-  async ensureSchema(): Promise<string[]> {
+  /**
+   * Brings the spreadsheet up to the schema in schema.ts: adds missing tabs,
+   * writes empty header rows, and appends any new columns to the right of an
+   * existing header. Runs once per server instance, before the first read or
+   * write, so new app versions migrate the sheet without a setup script.
+   */
+  private ready: Promise<string[]> | null = null;
+  private ensureReady(): Promise<string[]> {
+    if (!this.ready) {
+      this.ready = this.migrate().catch((e) => {
+        this.ready = null; // retry on the next request
+        throw e;
+      });
+    }
+    return this.ready;
+  }
+
+  private async migrate(): Promise<string[]> {
+    const tabs = Object.keys(TABS) as TabName[];
     const meta = await this.sheets.spreadsheets.get({
       spreadsheetId: this.spreadsheetId,
       fields: "sheets.properties",
     });
-    const existing = new Set(meta.data.sheets?.map((s) => s.properties?.title));
-    const created: string[] = [];
-    const toAdd = (Object.keys(TABS) as TabName[]).filter((t) => !existing.has(t));
-    if (toAdd.length) {
+    const props = new Map(meta.data.sheets?.map((s) => [s.properties?.title, s.properties]) ?? []);
+    const created = tabs.filter((t) => !props.has(t));
+    if (created.length) {
       await this.sheets.spreadsheets.batchUpdate({
         spreadsheetId: this.spreadsheetId,
         requestBody: {
-          requests: toAdd.map((title) => ({
-            addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } },
+          requests: created.map((title) => ({
+            addSheet: {
+              properties: {
+                title,
+                gridProperties: { frozenRowCount: 1, columnCount: Math.max(26, TABS[title].length + 4) },
+              },
+            },
           })),
         },
       });
-      created.push(...toAdd);
     }
-    // Write any header row that is empty.
-    for (const tab of Object.keys(TABS) as TabName[]) {
-      const res = await this.sheets.spreadsheets.values.get({
-        spreadsheetId: this.spreadsheetId,
-        range: `${tab}!1:1`,
-      });
-      if (!res.data.values?.[0]?.length) {
-        await this.sheets.spreadsheets.values.update({
-          spreadsheetId: this.spreadsheetId,
-          range: `${tab}!A1`,
-          valueInputOption: "RAW",
-          requestBody: { values: [[...TABS[tab]]] },
-        });
+
+    const heads = await this.sheets.spreadsheets.values.batchGet({
+      spreadsheetId: this.spreadsheetId,
+      ranges: tabs.map((t) => `${t}!1:1`),
+    });
+    const widen: { sheetId: number; extra: number }[] = [];
+    const writes: { range: string; values: string[][] }[] = [];
+    tabs.forEach((tab, i) => {
+      const current = (heads.data.valueRanges?.[i]?.values?.[0] ?? []).map((h) => String(h).trim());
+      const missing = TABS[tab].filter((col) => !current.includes(col));
+      if (!missing.length) return;
+      const from = current.length; // 0-based column index to start writing
+      writes.push({ range: `${tab}!${colLetter(from)}1`, values: [missing] });
+      const p = props.get(tab);
+      const cols = p?.gridProperties?.columnCount ?? 26;
+      if (p?.sheetId !== undefined && p?.sheetId !== null && from + missing.length > cols) {
+        widen.push({ sheetId: p.sheetId, extra: from + missing.length - cols + 2 });
       }
+    });
+    if (widen.length) {
+      await this.sheets.spreadsheets.batchUpdate({
+        spreadsheetId: this.spreadsheetId,
+        requestBody: {
+          requests: widen.map((w) => ({ appendDimension: { sheetId: w.sheetId, dimension: "COLUMNS", length: w.extra } })),
+        },
+      });
+    }
+    if (writes.length) {
+      await this.sheets.spreadsheets.values.batchUpdate({
+        spreadsheetId: this.spreadsheetId,
+        requestBody: { valueInputOption: "RAW", data: writes },
+      });
     }
     this.headers.clear();
     this.cache.clear();
     return created;
   }
+
+  async ensureSchema(): Promise<string[]> {
+    this.ready = null;
+    return this.ensureReady();
+  }
+}
+
+/** 0 → A, 25 → Z, 26 → AA */
+function colLetter(i: number): string {
+  let s = "";
+  let n = i + 1;
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
 }

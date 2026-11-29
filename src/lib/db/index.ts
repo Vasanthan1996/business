@@ -3,7 +3,7 @@ import type { Driver, RawRow, WriteRow } from "./driver";
 import type { TabName } from "../schema";
 import type {
   AuditEntry, Assignment, Booking, Business, Expense, Income, Period,
-  Shareholder, Unit, User,
+  Shareholder, Trip, Unit, User,
 } from "../types";
 
 let driver: Driver | null = null;
@@ -44,6 +44,18 @@ function date(v: string): string {
   return v;
 }
 
+/** Sheets returns a time cell typed by hand as a day fraction (0.375 = 09:00). */
+function time(v: string): string {
+  if (!v) return "";
+  if (/^\d{1,2}:\d{2}/.test(v)) return v.slice(0, 5).padStart(5, "0");
+  const n = Number(v);
+  if (!Number.isNaN(n) && n >= 0 && n < 1) {
+    const mins = Math.round(n * 1440);
+    return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+  }
+  return v;
+}
+
 export const parse = {
   Users: (r: RawRow): User => ({ ...(r as unknown as User) }),
   Businesses: (r: RawRow): Business => ({
@@ -68,6 +80,21 @@ export const parse = {
     check_out: date(r.check_out),
     nights: num(r.nights),
     amount: num(r.amount),
+    is_deleted: bool(r.is_deleted),
+  }),
+  Trips: (r: RawRow): Trip => ({
+    ...(r as unknown as Trip),
+    start_date: date(r.start_date),
+    end_date: date(r.end_date) || date(r.start_date),
+    start_time: time(r.start_time),
+    passengers: num(r.passengers),
+    km_start: num(r.km_start),
+    km_end: num(r.km_end),
+    rate: num(r.rate),
+    amount: num(r.amount),
+    received: num(r.received),
+    rate_type: (r.rate_type || "PACKAGE") as Trip["rate_type"],
+    status: (r.status || "ENQUIRY") as Trip["status"],
     is_deleted: bool(r.is_deleted),
   }),
   Income: (r: RawRow): Income => ({

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  BedDouble, BookOpenCheck, FileBarChart2, History, LayoutDashboard, LogOut, Menu,
+  BedDouble, BookOpenCheck, BusFront, FileBarChart2, History, LayoutDashboard, LogOut, Menu,
   Pill, Building2, Users2, Store, X,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
@@ -16,6 +16,7 @@ export interface NavBusiness { id: string; name: string; type: BusinessType; can
 
 export const TYPE_ICON: Record<BusinessType, React.ComponentType<{ className?: string }>> = {
   RESORT: BedDouble,
+  TRAVEL: BusFront,
   PHARMACY: Pill,
   INSTITUTE: BookOpenCheck,
   OTHER: Store,
@@ -55,7 +56,7 @@ export function AppShell({ user, businesses, children }: { user: SessionUser; bu
       </AnimatePresence>
 
       <div className="min-w-0 flex-1">
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between px-4 py-3 lg:hidden">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/75 px-4 py-3 backdrop-blur-xl lg:hidden">
           <button onClick={() => setOpen(true)} className="glass rounded-full p-2.5" aria-label="Open menu">
             <Menu className="size-5" />
           </button>

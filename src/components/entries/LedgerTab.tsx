@@ -7,9 +7,9 @@ import { Field, Input, Select, Textarea } from "../ui/Field";
 import { Empty, ErrorNote, Loading } from "../ui/Misc";
 import { useToast } from "../ui/Toast";
 import { api, useApi } from "@/lib/client";
-import { CATEGORY_LABEL, inr, shortDate } from "@/lib/format";
+import { categoryLabel, inr, shortDate } from "@/lib/format";
 import { todayIST } from "@/lib/dates";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, type BusinessType, type Expense, type Income } from "@/lib/types";
+import { expenseCategoriesFor, INCOME_CATEGORIES, type BusinessType, type Expense, type Income } from "@/lib/types";
 
 type Kind = "income" | "expenses";
 type Row = (Income | Expense) & { paid_to?: string };
@@ -17,6 +17,7 @@ type Row = (Income | Expense) & { paid_to?: string };
 interface Draft { id?: string; date: string; category: string; amount: string; description: string; paid_to: string }
 
 const CAT_COLOR: Record<string, string> = {
+  FUEL: "var(--revenue)", TOLL: "#9b7be8",
   RENT: "var(--investor)", SALARY: "var(--manager)", MAINTENANCE: "var(--profit)", OTHERS: "var(--muted)",
 };
 
@@ -28,7 +29,7 @@ export function LedgerTab({ kind, businessId, businessType, month, canEdit, onCh
   const [draft, setDraft] = useState<Draft | null>(null);
   const isExpense = kind === "expenses";
   const categories = isExpense
-    ? EXPENSE_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))
+    ? expenseCategoriesFor(businessType).map((c) => ({ value: c.value, label: c.label }))
     : INCOME_CATEGORIES[businessType].map((c) => ({ value: c, label: c }));
 
   const defaultDate = todayIST().startsWith(month) ? todayIST() : `${month}-01`;
@@ -44,7 +45,7 @@ export function LedgerTab({ kind, businessId, businessType, month, canEdit, onCh
         <div className="flex flex-wrap gap-2">
           {byCat.filter((c) => isExpense || c.amount > 0).map((c) => (
             <div key={c.value} className="glass rounded-2xl px-3.5 py-2">
-              <p className="text-xs text-muted">{isExpense ? CATEGORY_LABEL[c.value] : c.label}</p>
+              <p className="text-xs text-muted">{c.label}</p>
               <p className="num text-sm font-semibold">{inr(c.amount)}</p>
             </div>
           ))}
@@ -90,7 +91,7 @@ export function LedgerTab({ kind, businessId, businessType, month, canEdit, onCh
                   <td className="px-4 py-3">
                     <span className="flex items-center gap-2">
                       <span className="size-2 rounded-full" style={{ background: CAT_COLOR[e.category] ?? "var(--revenue)" }} />
-                      {isExpense ? CATEGORY_LABEL[e.category] : e.category}
+                      {isExpense ? categoryLabel(e.category, businessType) : e.category}
                     </span>
                   </td>
                   <td className="hidden max-w-xs truncate px-4 py-3 text-muted sm:table-cell">

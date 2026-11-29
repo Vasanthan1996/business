@@ -5,7 +5,7 @@ import {
   Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { api, useApi } from "@/lib/client";
-import { CATEGORY_LABEL, CHANNEL_COLOR, inr, inrShort, pct } from "@/lib/format";
+import { categoryLabel, CHANNEL_COLOR, inr, inrShort, pct } from "@/lib/format";
 import { monthLabel } from "@/lib/dates";
 import type { MonthlyReport } from "@/lib/finance";
 import { ProfitStack } from "./ProfitStack";
@@ -92,16 +92,32 @@ export function ReportView({ businessId, month, isAdmin, refreshKey = 0 }: {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Revenue" value={inr(r.revenue.total)} color="var(--revenue)"
-          note={r.revenue.other_income ? `${inrShort(r.revenue.bookings)} stays + ${inrShort(r.revenue.other_income)} other` : `${r.counts.bookings + r.counts.income} entries`} />
+          note={
+            r.travel && r.business_type === "TRAVEL"
+              ? `${r.travel.trips} trips${r.revenue.other_income ? ` + ${inrShort(r.revenue.other_income)} other` : ""}`
+              : r.revenue.other_income ? `${inrShort(r.revenue.bookings)} stays + ${inrShort(r.revenue.other_income)} other` : `${r.counts.bookings + r.counts.income} entries`
+          } />
         <Kpi label="Expenses" value={inr(r.expenses.total)} color="var(--expense)" note={`${r.counts.expenses} entries`} />
         <Kpi label="Net profit" value={inr(r.net_profit)} color="var(--profit)" note={`${pct(r.margin_pct)} margin`} />
-        {r.occupancy ? (
+        {r.travel && r.business_type === "TRAVEL" ? (
+          <Kpi label="To collect" value={inr(r.travel.to_collect)} color={r.travel.to_collect > 0 ? "var(--expense)" : "var(--investor)"}
+            note={r.travel.unpaid_trips ? `from ${r.travel.unpaid_trips} ${r.travel.unpaid_trips === 1 ? "trip" : "trips"}` : "All trips paid"} />
+        ) : r.occupancy ? (
           <Kpi label="Occupancy" value={pct(r.occupancy.pct)} color="var(--investor)"
             note={`${r.occupancy.room_nights_booked} of ${r.occupancy.room_nights_available} room-nights, ${inr(r.occupancy.adr)} per night`} />
         ) : (
           <Kpi label="Investor pool" value={inr(r.investor_pool)} color="var(--investor)" note={`${100 - r.manager_share_pct}% of profit`} />
         )}
       </section>
+
+      {r.travel && r.business_type === "TRAVEL" && (
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Vehicle use" value={pct(r.travel.utilization_pct)} color="var(--investor)" note={`${r.travel.vehicle_days} vehicle-days on the road`} />
+          <Kpi label="Km run" value={r.travel.km.toLocaleString("en-IN")} color="var(--profit)" note={r.travel.per_km ? `${inr(r.travel.per_km, true)} earned per km` : "Add start and closing km to trips"} />
+          <Kpi label="Average fare" value={inr(r.travel.avg_fare)} color="var(--revenue)" note={`${r.travel.completed} completed, ${r.travel.cancelled} cancelled`} />
+          <Kpi label="Collected" value={inr(r.travel.collected)} color="var(--profit)" note={r.travel.enquiries ? `${r.travel.enquiries} enquiries not yet confirmed` : "No open enquiries this month"} />
+        </section>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-5">
         <Panel title="Day by day" className="lg:col-span-3">
@@ -138,11 +154,23 @@ export function ReportView({ businessId, month, isAdmin, refreshKey = 0 }: {
       <section className="grid gap-4 lg:grid-cols-2">
         <Panel title="Expense breakup">
           <Bars
-            rows={r.expenses.by_category.map((c) => ({ label: CATEGORY_LABEL[c.category], amount: c.amount, color: "var(--expense)" }))}
+            rows={r.expenses.by_category.map((c) => ({ label: categoryLabel(c.category, r.business_type), amount: c.amount, color: "var(--expense)" }))}
             empty="No expenses logged yet."
           />
         </Panel>
-        {r.occupancy ? (
+        {r.travel && r.business_type === "TRAVEL" ? (
+          <Panel title="Revenue by trip type and source">
+            <Bars rows={r.travel.by_type.map((t) => ({ label: `${t.type} (${t.count})`, amount: t.amount, color: "var(--revenue)" }))} empty="No trips this month." />
+            <div className="mt-5 border-t border-line pt-4">
+              <Bars rows={r.revenue.by_channel.map((c) => ({ label: `${c.channel} (${c.count})`, amount: c.amount, color: CHANNEL_COLOR[c.channel] ?? "var(--muted)" }))} empty="" />
+            </div>
+            {r.revenue.by_unit.length > 1 && (
+              <div className="mt-5 border-t border-line pt-4">
+                <Bars rows={r.revenue.by_unit.map((u) => ({ label: `${u.unit} (${u.nights} days)`, amount: u.amount, color: "var(--investor)" }))} empty="" />
+              </div>
+            )}
+          </Panel>
+        ) : r.occupancy ? (
           <Panel title="Revenue by floor and channel">
             <Bars rows={r.revenue.by_unit.map((u) => ({ label: `${u.floor_label} (${u.nights} nights)`, amount: u.amount, color: "var(--revenue)" }))} empty="No stays this month." />
             <div className="mt-5 border-t border-line pt-4">
@@ -250,7 +278,10 @@ function downloadCsv(r: MonthlyReport) {
     ["Business", r.business_name], ["Month", r.month], [],
     ["Revenue", r.revenue.total], ["  From stays", r.revenue.bookings], ["  Other income", r.revenue.other_income],
     ["Expenses", r.expenses.total],
-    ...r.expenses.by_category.map((c) => [`  ${CATEGORY_LABEL[c.category]}`, c.amount]),
+    ...r.expenses.by_category.map((c) => [`  ${categoryLabel(c.category, r.business_type)}`, c.amount]),
+    ...(r.travel
+      ? [[], ["Trips", r.travel.trips], ["Km run", r.travel.km], ["Revenue per km", r.travel.per_km], ["To collect", r.travel.to_collect], ["Vehicle use %", r.travel.utilization_pct]]
+      : []),
     ["Net profit", r.net_profit], ["Margin %", r.margin_pct], [],
     ["Payout", "Role", "% of profit", "Amount"],
     ...r.payouts.map((p) => [p.name, p.role === "MANAGER" ? "Manager" : "Investor", p.pct_of_profit, p.amount]),

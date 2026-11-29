@@ -1,12 +1,12 @@
 import "server-only";
 import { many } from "./db";
 import { computeMonthlyReport, type MonthlyReport } from "./finance";
-import { shiftMonth } from "./dates";
+import { shiftMonth, todayIST } from "./dates";
 import type { Business } from "./types";
 
 async function loadAll() {
   return many([
-    "Businesses", "Units", "Bookings", "Income", "Expenses", "Shareholders",
+    "Businesses", "Units", "Bookings", "Trips", "Income", "Expenses", "Shareholders",
     "Assignments", "Users", "Periods",
   ]);
 }
@@ -23,6 +23,7 @@ function reportFrom(all: All, business: Business, month: string): MonthlyReport 
     month,
     units: all.Units,
     bookings: all.Bookings,
+    trips: all.Trips,
     income: all.Income,
     expenses: all.Expenses,
     shareholders: all.Shareholders,
@@ -66,6 +67,13 @@ export async function buildPortfolio(businessIds: Set<string>, month: string, vi
       investor_pool: r.investor_pool,
       my_payout: myLine?.amount ?? 0,
       occupancy: r.occupancy?.pct ?? null,
+      utilization: r.travel && b.type === "TRAVEL" ? r.travel.utilization_pct : null,
+      trips: r.travel?.trips ?? 0,
+      to_collect: r.travel?.to_collect ?? 0,
+      // Enquiries still waiting for a reply, for any upcoming date.
+      open_enquiries: all.Trips.filter(
+        (t) => t.business_id === b.id && !t.is_deleted && t.status === "ENQUIRY" && (t.end_date || t.start_date) >= todayIST(),
+      ).length,
       warnings: r.warnings,
       spark,
       unit_count: all.Units.filter((u) => u.business_id === b.id && u.status !== "INACTIVE").length,
