@@ -13,6 +13,12 @@ Lucide · Recharts · Google Sheets API (database) · Vercel
   assigned businesses), Shareholder (read-only). Enforced on every API call.
 - **Room board for guest stays** — the building drawn floor by floor; click an
   empty night to add a booking, click a stay to edit it. Overlaps are blocked.
+- **Trip tracker for travels** — enquiries, confirmed and running trips as
+  ticket cards with Call, WhatsApp (pre-written confirmation or quote) and a
+  one-tap next step; month calendar; fare calculator per km or per day;
+  advance, balance and payment tracking; km run and vehicle use.
+- **Website bookings** — the Salaar website's booking form drops new
+  enquiries straight into the tracker (`docs/salaar-booking-form.html`).
 - **Daily income and categorised expenses** — Rent, Staff salary, Maintenance
   materials, Others.
 - **Monthly report** — revenue, expense breakup, net profit, occupancy, the
@@ -24,7 +30,7 @@ Lucide · Recharts · Google Sheets API (database) · Vercel
 
 Starting data: THE AURA COMFORT STAY (3 floors, 1 room each) with all 16
 October 2026 stays migrated from `AURA VASANTH OCT 26.xlsx` (₹99,937), plus
-Generic Adhaar (pharmacy) and ARIVU Institute of AI & Analytics, both in Villupuram.
+Salaar Tours & Travels (Pondicherry, one Force Urbania), Generic Adhaar (pharmacy) and ARIVU Institute of AI & Analytics, both in Villupuram.
 
 ## Quick start
 
