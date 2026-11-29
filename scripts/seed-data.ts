@@ -22,6 +22,16 @@ export const SEED_BUSINESSES = [
     notes: "Leased guest stay. 3 floors, 1 room per floor.",
   },
   {
+    id: "BIZ-SALAAR",
+    name: "Salaar Tours & Travels",
+    type: "TRAVEL",
+    location: "Pondicherry",
+    status: "ACTIVE",
+    manager_share_pct: 30,
+    currency: "INR",
+    notes: "Manager share is a placeholder — confirm the agreed percentage.",
+  },
+  {
     id: "BIZ-GENERIC-ADHAAR",
     name: "Generic Adhaar",
     type: "PHARMACY",
@@ -46,6 +56,7 @@ export const SEED_BUSINESSES = [
 export const SEED_UNITS = [
   { id: "U-AURA-G", business_id: "BIZ-AURA", floor: 0, floor_label: "Ground floor", name: "Ground room", base_rate: 0, status: "ACTIVE", sort: 0 },
   { id: "U-AURA-F", business_id: "BIZ-AURA", floor: 1, floor_label: "First floor", name: "First room", base_rate: 0, status: "ACTIVE", sort: 1 },
+  { id: "U-SALAAR-1", business_id: "BIZ-SALAAR", floor: 13, floor_label: "", name: "Force Urbania", base_rate: 0, status: "ACTIVE", sort: 0 },
   { id: "U-AURA-S", business_id: "BIZ-AURA", floor: 2, floor_label: "Second floor", name: "Second room", base_rate: 0, status: "ACTIVE", sort: 2 },
 ] as const;
 

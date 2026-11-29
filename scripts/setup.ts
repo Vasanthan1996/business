@@ -68,7 +68,7 @@ async function main() {
   }
   if (empty(await db.read("Units"))) {
     await db.append("Units", SEED_UNITS.map((u) => ({ ...u, created_at: now })));
-    console.log(`Seeded ${SEED_UNITS.length} rooms`);
+    console.log(`Seeded ${SEED_UNITS.length} rooms and vehicles`);
   }
   if (empty(await db.read("Shareholders"))) {
     await db.append("Shareholders", [
