@@ -216,6 +216,11 @@ submissions that fill the hidden spam-trap field. Each one is in the change
 log as "Website booking form". The ready-made form is in
 `docs/salaar-booking-form.html`.
 
+`GET /api/public/availability?business=…` returns only the dates on which
+every active vehicle has a confirmed or running trip, for the website's
+availability calendar. It exposes no names, routes or amounts, and is cached
+for two minutes.
+
 ## Automatic sheet updates
 
 Before its first read or write, the Sheets driver compares the spreadsheet
