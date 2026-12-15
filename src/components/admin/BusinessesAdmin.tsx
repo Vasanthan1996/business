@@ -393,7 +393,7 @@ function VehiclesForm({ businessId, units, onSaved }: { businessId: string; unit
           </div>
         </div>
       ))}
-      <Button variant="soft" onClick={() => setRows([...rows, { floor: "13", floor_label: "", name: "Force Urbania", base_rate: "", status: "ACTIVE" }])}>
+      <Button variant="soft" onClick={() => setRows([...rows, { floor: "", floor_label: "", name: "", base_rate: "", status: "ACTIVE" }])}>
         <Plus className="size-4" /> Add vehicle
       </Button>
       {error && <ErrorNote>{error}</ErrorNote>}

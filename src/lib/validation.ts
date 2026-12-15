@@ -72,6 +72,7 @@ export const websiteEnquiryInput = z.object({
   passengers: optNum(100),
   trip_type: z.string().trim().max(60).default(""),
   message: z.string().trim().max(500).default(""),
+  vehicle: z.string().trim().max(60).default(""), // which vehicle the customer picked, e.g. "urbania" or "coach"
   website: z.string().max(0, "spam").optional(), // honeypot: real users leave it empty
 });
 

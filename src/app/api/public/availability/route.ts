@@ -8,7 +8,11 @@ import { addDays, todayIST } from "@/lib/dates";
  * amounts. A day is booked when every active vehicle has a confirmed or
  * running trip on it. Enquiries and cancelled trips don't block a date.
  *
- * GET /api/public/availability?business=BIZ-…  →  { booked: ["2026-12-03", …] }
+ * Also lists each vehicle's own booked dates, so a website can show the
+ * calendar for the vehicle the customer picks.
+ *
+ * GET /api/public/availability?business=BIZ-…
+ *   →  { booked: ["2026-12-03", …], vehicles: [{ id, name, seats, booked: [...] }] }
  */
 const HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -26,7 +30,7 @@ export async function GET(req: Request) {
   try {
     const business = id ? await findById("Businesses", id) : null;
     if (!business || business.type !== "TRAVEL" || business.status !== "ACTIVE") {
-      return NextResponse.json({ booked: [] }, { status: 404, headers: HEADERS });
+      return NextResponse.json({ booked: [], vehicles: [] }, { status: 404, headers: HEADERS });
     }
     const vehicles = (await all("Units")).filter((u) => u.business_id === id && u.status !== "INACTIVE");
     const from = todayIST();
@@ -44,9 +48,17 @@ export async function GET(req: Request) {
     }
     const need = Math.max(1, vehicles.length);
     const booked = [...busy].filter(([, set]) => set.size >= need).map(([d]) => d).sort();
-    return NextResponse.json({ booked }, { headers: HEADERS });
+    const perVehicle = [...vehicles]
+      .sort((a, b) => a.sort - b.sort)
+      .map((v) => ({
+        id: v.id,
+        name: v.name,
+        seats: Number(v.floor) || 0,
+        booked: [...busy].filter(([, set]) => set.has(v.id)).map(([d]) => d).sort(),
+      }));
+    return NextResponse.json({ booked, vehicles: perVehicle }, { headers: HEADERS });
   } catch (e) {
     console.error(e);
-    return NextResponse.json({ booked: [] }, { status: 500, headers: HEADERS });
+    return NextResponse.json({ booked: [], vehicles: [] }, { status: 500, headers: HEADERS });
   }
 }

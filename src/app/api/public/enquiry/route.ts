@@ -30,6 +30,17 @@ function cors(origin: string | null) {
   };
 }
 
+/** The website sends a short hint ("urbania", "coach", or a vehicle id); match it to one of the business's vehicles. */
+function matchVehicle<T extends { id: string; name: string }>(fleet: T[], hint: string): T | undefined {
+  const h = hint.trim().toLowerCase();
+  if (!h) return undefined;
+  const byId = fleet.find((u) => u.id.toLowerCase() === h);
+  if (byId) return byId;
+  const words: Record<string, RegExp> = { urbania: /urbania|force|tempo/i, coach: /tata|coach|ultra|bus/i };
+  const re = words[h] ?? new RegExp(h.replace(/[^a-z0-9 ]/g, ""), "i");
+  return fleet.find((u) => re.test(u.name));
+}
+
 const hits = new Map<string, number[]>();
 function limited(ip: string) {
   const now = Date.now();
@@ -64,9 +75,10 @@ export async function POST(req: Request) {
     if (!business || business.type !== "TRAVEL" || business.status !== "ACTIVE") {
       return reply(origin, { error: "Online booking isn't available right now. Please call us." }, 404);
     }
-    const vehicle = (await all("Units"))
+    const fleet = (await all("Units"))
       .filter((u) => u.business_id === business.id && u.status !== "INACTIVE")
-      .sort((a, b) => a.sort - b.sort)[0];
+      .sort((a, b) => a.sort - b.sort);
+    const vehicle = matchVehicle(fleet, d.vehicle) ?? fleet[0];
     if (!vehicle) {
       return reply(origin, { error: "Online booking isn't available right now. Please call us." }, 503);
     }
