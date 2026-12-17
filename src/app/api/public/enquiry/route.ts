@@ -4,6 +4,7 @@ import { all, findById, insert, newId, nowIso } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { websiteEnquiryInput } from "@/lib/validation";
 import { todayIST } from "@/lib/dates";
+import { tripRef } from "@/lib/trip-ref";
 
 /**
  * Public endpoint for the travels website's booking form.
@@ -124,7 +125,7 @@ export async function POST(req: Request) {
       summary: `Website enquiry from ${d.name} for ${d.date}${d.pickup || d.destination ? ` ${d.pickup || "?"}→${d.destination || "?"}` : ""}`,
       after: row,
     });
-    return reply(origin, { ok: true, reference: row.id.replace("TR-", "").slice(0, 6).toUpperCase() }, 201);
+    return reply(origin, { ok: true, reference: tripRef(row.id) }, 201);
   } catch (e) {
     if (e instanceof ZodError) {
       const first = e.issues[0];
